@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+let now=0,serial=0,reads=0,reduced=false;
+const frames=new Map();
+const element=()=>({style:{values:{},setProperty(k,v){this.values[k]=v}},classList:{toggle(){},contains(){return false},add(){},remove(){}},listeners:{},addEventListener(k,v){(this.listeners[k]??=[]).push(v)}});
+const items=Array.from({length:12},(_,i)=>{const el=element(),art=element();Object.defineProperties(el,{offsetWidth:{get(){reads++;return 64}},offsetLeft:{get(){reads++;return i*72}}});Object.defineProperty(art,'offsetHeight',{get(){reads++;return 64}});el.querySelector=()=>art;el.art=art;return el});
+const dock=element();dock.offsetWidth=880;dock.offsetHeight=90;dock.querySelectorAll=()=>items;dock.getBoundingClientRect=()=>({left:0});
+const document=element(),window=element();document.hidden=false;
+const context=vm.createContext({document,window,$:()=>dock,prefs:{},dockDrag:false,motionDuration:()=>reduced?0:100,performance:{now:()=>now},requestAnimationFrame:callback=>{frames.set(++serial,callback);return serial},cancelAnimationFrame:id=>frames.delete(id),renderDock(){},setTimeout(){}});
+const source=fs.readFileSync(new URL('desktop/shell-polish.js',import.meta.url),'utf8').split('function bootStage')[0];vm.runInContext(source,context);
+const run=()=>{for(let i=0;frames.size&&i<200;i++){assert.equal(frames.size,1,'only one scheduled animation frame');now+=16;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(now))}assert.equal(frames.size,0,'animation settles and stops')};
+vm.runInContext('installDockMotion();installDockMotion()',context);run();assert.equal(dock.listeners.pointermove.length,1,'installation is idempotent');
+const measured=reads;dock.listeners.pointermove[0]({pointerType:'mouse',clientX:390});run();assert.equal(reads,measured,'hover reuses icon geometry instead of forcing layout');assert.ok(Number(dock.style.values['--dock-surface-x'])>1,'background grows with icons');
+dock.listeners.pointerleave[0]();run();assert.equal(dock.style.values['--dock-surface-x'],'1.0000');assert.ok(items.every(item=>item.art.style.transform.endsWith('scale(1.0000)')));
+reduced=true;dock.listeners.pointermove[0]({pointerType:'mouse',clientX:390});run();assert.equal(dock.style.values['--dock-surface-x'],'1.0000');
+document.hidden=true;document.listeners.visibilitychange[0]();assert.equal(frames.size,0);document.hidden=false;document.listeners.visibilitychange[0]();run();
+console.log('PASS Dock: one animation loop, cached measurements, moving background, settling, reduced motion, visibility recovery');
