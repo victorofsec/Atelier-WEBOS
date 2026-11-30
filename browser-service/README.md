@@ -58,3 +58,9 @@ With the desktop dependencies installed, `node test-ui-local.mjs` verifies inter
 YouTube's original UI is retained, with view-transition animations skipped using the workaround recommended by a Scramjet maintainer in [issue #222](https://github.com/MercuryWorkshop/scramjet/issues/222). The native transition object and update callback remain intact. This addresses the reported Chromium crash path, not video-server 403 responses.
 
 The Diagnostics button displays local, in-memory request counts grouped by a fixed list of service hosts (all others are grouped together). It records neither complete URLs nor headers, bodies, cookies or error messages. It sends nothing to a telemetry server. Pending counts end when response headers arrive; they do not prove completion of a streamed response. Gmail loading is still under investigation.
+
+### Comparing connections
+
+Diagnostics offers an optional Epoxy connection over the same Wisp relay. Switching retains controller cookies and tabs, reloads only the current tab and can be reverted to libcurl. This is a compatibility experiment, not a bypass for upstream 403 responses: the relay's outbound IP does not change. At most one initialized instance of each transport is retained per browser session.
+
+Stream diagnostics now count active, completed, failed and cancelled response bodies, without reading or retaining their contents. The wrapper honors backpressure. Runtime errors are counted using a fixed set of exception types; messages and stack traces are not retained. Active streams can legitimately be long-lived, so their presence alone does not establish a fault.

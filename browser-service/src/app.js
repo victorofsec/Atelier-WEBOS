@@ -4,7 +4,7 @@ import Libcurl from '@mercuryworkshop/libcurl-transport';
 import {webAddress,popupHandle} from './tabs.js';
 const {Controller,ManagedPlugin}=$scramjetController;
 const $=selector=>document.querySelector(selector),tabs=[];
-let controller,active,readDiagnostics=()=>'Browser is starting.';
+let controller,active,epoxyReady,transportName='libcurl',transports=new Map(),readDiagnostics=()=>'Browser is starting.';
 const status=text=>$('#status').textContent=text;
 function sync(){for(const tab of tabs){tab.panel.hidden=tab!==active;tab.button.setAttribute('aria-selected',String(tab===active));tab.button.tabIndex=tab===active?0:-1}$('#address').value=active?.url||'';$('#back').disabled=!active||active.index<1;$('#forward').disabled=!active||active.index>=active.history.length-1}
 function activate(tab){active=tab;sync()}
@@ -21,6 +21,8 @@ class InternalTabs extends ManagedPlugin{
   this.tap(frame.hooks.init.post,context=>{
    const {client,window:win}=context;
    installYouTubeCompatibility(client,win);
+   win.addEventListener('error',event=>readDiagnostics.runtime?.(client.url,event.error?.name));
+   win.addEventListener('unhandledrejection',event=>readDiagnostics.runtime?.(client.url,event.reason?.name));
    const open=(value,target='_blank')=>{
     let url;try{url=webAddress(value,client.url.href)}catch(error){status(error.message);return null}
     if(['_self','_parent','_top'].includes(target)){navigate(tab,url);return popupHandle(tab,{navigate,activate,close:closeTab,base:client.url.href})}
@@ -60,12 +62,34 @@ try{
  if(!navigator.serviceWorker.controller)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Browser startup timed out. Reload to retry.')),12000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve()},{once:true})});
  const transport=new Libcurl({wisp:location.origin.replace(/^http/,'ws')+'/wisp/'});
  readDiagnostics=observeTransport(transport);
+ transports.set('libcurl',{transport,report:readDiagnostics});
  controller=new Controller({serviceworker:navigator.serviceWorker.controller,transport});
  await Promise.race([controller.wait(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Browser startup timed out. Reload to retry.')),15000))]);status('Ready');newTab(new URLSearchParams(location.hash.slice(1)).get('url')||'');parent.postMessage({atelierBrowserService:1,type:'ready'},'*');
 }catch(error){status(error.message)}
 
 window.addEventListener('hashchange',()=>{const address=new URLSearchParams(location.hash.slice(1)).get('url');if(address&&controller)newTab(address)});
 
-$('#diagnostics').onclick=()=>{$('#diagnostic-text').textContent=readDiagnostics();$('#diagnostic-panel').showModal()};
+$('#diagnostics').onclick=()=>{$('#diagnostic-text').textContent='Connection: '+transportName+'\n'+readDiagnostics();$('#diagnostic-panel').showModal()};
 $('#diagnostic-close').onclick=()=>$('#diagnostic-panel').close();
-$('#diagnostic-refresh').onclick=()=>$('#diagnostic-text').textContent=readDiagnostics();
+$('#diagnostic-refresh').onclick=()=>$('#diagnostic-text').textContent='Connection: '+transportName+'\n'+readDiagnostics();
+
+$('#alternate-connection').onclick=async()=>{
+ const button=$('#alternate-connection');if(!controller||button.disabled)return;
+ button.disabled=true;const name=transportName==='libcurl'?'epoxy':'libcurl';button.textContent='Connecting...';
+ try{
+  let entry=transports.get(name);
+  if(!entry){
+   epoxyReady??=(async()=>{
+    const {default:Epoxy}=await import('@mercuryworkshop/epoxy-transport');
+    const transport=new Epoxy({wisp:location.origin.replace(/^http/,'ws')+'/wisp/',wisp_v2:false,udp_extension_required:false});
+    await transport.init();const value={transport,report:observeTransport(transport)};transports.set('epoxy',value);return value;
+   })();
+   let timer;
+   try{entry=await Promise.race([epoxyReady,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Connection startup timed out')),20000)})])}
+   finally{clearTimeout(timer)}
+  }
+  controller.setTransport(entry.transport);transportName=name;readDiagnostics=entry.report;
+  $('#diagnostic-panel').close();active?.frame?.reload();status('Connection switched to '+name+'. Reloading current tab...');
+ }catch{status('Alternate connection failed to start. Your current connection is unchanged.')}
+ finally{button.disabled=false;button.textContent=transportName==='libcurl'?'Try alternate connection (reload tab)':'Restore standard connection (reload tab)'}
+};
