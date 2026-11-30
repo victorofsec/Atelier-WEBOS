@@ -211,6 +211,17 @@ check('Unlock immediately shows progress and disables duplicate submissions',()=
 finishLockRequest({ok:false,status:403,json:async()=>({error:'Incorrect code. Try again.'})});await run('pendingUnlock');
 check('Failed unlock restores controls and exposes a useful error',()=>{assert.equal(window.document.querySelector('#unlock-pin').disabled,false);assert.equal(window.document.querySelector('#lock-progress').hidden,true);assert.match(window.document.querySelector('#lock-error').textContent,/Incorrect code/);assert.equal(window.document.querySelector('#lock').classList.contains('hidden'),false);assert.equal(window.document.querySelector('#lock-name').textContent,'Space17V')});window.fetch=lockFetch;
 run('security.locked=false;security.hasPin=false;unlock()');
+const NativeImage=window.Image;
+window.Image=class{naturalWidth=800;naturalHeight=1200;async decode(){if(this.src.includes('broken'))throw Error('Invalid image')}};
+run("files.push({id:'custom-wall',name:'Portrait.png',type:'image',parent:'pictures',content:'data:image/png;base64,test',modified:Date.now()});globalThis.wallFile=files.find(f=>f.id==='custom-wall')");
+check('Finder exposes custom wallpaper actions only for images',()=>{assert.ok(run("fileActions(wallFile,null,new Set([wallFile.id])).some(a=>a?.[0]==='Set as Desktop Wallpaper')"));assert.equal(run("fileActions(files.find(f=>f.id==='documents'),null,new Set()).some(a=>a?.[0]==='Set as Desktop Wallpaper')"),false)});
+assert.equal(await run("setFileWallpaper(wallFile,'wall')"),true);
+check('Custom wallpaper uses durable content rather than a temporary blob URL',()=>assert.equal(run('prefs.wall'),'data:image/png;base64,test'));
+assert.equal(await run("setFileWallpaper(wallFile,'lockWall')"),true);
+check('Custom lock wallpaper disables desktop synchronization',()=>{assert.equal(run('prefs.lockSameWallpaper'),false);assert.equal(run('prefs.lockWall'),'data:image/png;base64,test')});
+run("wallFile.content='data:image/png;base64,broken'");assert.equal(await run("setFileWallpaper(wallFile,'wall')"),false);
+check('Invalid image preserves the previous wallpaper',()=>assert.equal(run('prefs.wall'),'data:image/png;base64,test'));
+window.Image=NativeImage;
 check('No runtime DOM exceptions' ,()=>assert.deepEqual(errors,[]));
 for(const name of run('Object.keys(appNames).filter(name=>!extraApps[name])'))assert.ok((await fs.stat(new URL('./public/assets/icons/'+name+'.png',import.meta.url))).size>0);
 console.log(count+' tests passed. DOM and state tests; no browser layout or audio-output verification.');
