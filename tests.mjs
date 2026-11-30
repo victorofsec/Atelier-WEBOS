@@ -91,7 +91,9 @@ await run("playedHistory=[];forwardHistory=[];currentTrack=null;shuffle=false;pl
 check('Previous returns to the actual previous song',()=>assert.equal(run('currentTrack.id'),run('catalog[0].id')));run('nextTrack(1)');check('Next returns forward after previous',()=>assert.equal(run('currentTrack.id'),run('catalog[1].id')));
 check('Daily and yearly calendar views render',()=>{run("globalThis.calTest=openApp('calendar',true);q(calTest,'[data-view=year]').click()");assert.equal(run("qa(calTest,'[data-month]').length"),12);run("q(calTest,'[data-view=day]').click()");assert.equal(run("qa(calTest,'[data-hour]').length"),24)});
 check('Reminder time input exists',()=>{run("globalThis.remTest=openApp('reminders',true)");assert.ok(run("q(remTest,'input[type=time]')"))});
-check('Browser has internal search and local HTML controls',()=>{run("globalThis.browserTest=openApp('browser',true)");assert.equal(run("q(browserTest,'iframe')"),null);assert.ok(run("q(browserTest,'[data-action=open-html]')"));assert.ok(run("q(browserTest,'.reader-search')"))});
+check('Browser embeds the tabbed service without external popup permissions',()=>{run("globalThis.browserTest=openApp('browser',true)");const frame=run("q(browserTest,'iframe')");assert.equal(new URL(frame.src).origin,run('TABBED_BROWSER_ORIGIN'));assert.ok(!frame.getAttribute('sandbox').includes('allow-popups'));const old=frame;run('render(browserTest)');assert.equal(run("q(browserTest,'iframe')"),old)});
+check('Browser startup accepts readiness only from its own frame and origin',()=>{const frame=run('browserTest.state.tabbedFrame');const event=origin=>new window.MessageEvent('message',{origin,source:frame.contentWindow,data:{atelierBrowserService:1,type:'ready'}});window.dispatchEvent(event('https://untrusted.example'));assert.equal(run("q(browserTest,'.browser-startup').hidden"),false);window.dispatchEvent(event(run('TABBED_BROWSER_ORIGIN')));assert.equal(run("q(browserTest,'.browser-startup').hidden"),true);run('closeWindow(browserTest)');assert.equal(frame.isConnected,false)});
+
 check('Fullscreen restores the window and changes green control',()=>{run('zoomWindow(c)');assert.equal(run('c.maximized'),true);assert.equal(run("c.el.querySelector('.max').title"),'Restore');assert.equal(run('c.el.style.top'),'0px');run('zoomWindow(c)');assert.equal(run('c.maximized'),false)});
 check('Browser fullscreen preserves bars; only maximized app windows hide them',()=>{Object.defineProperty(window.document,'fullscreenElement',{configurable:true,value:window.document.documentElement});run('focusWindow(c);syncImmersive()');assert.equal(window.document.body.classList.contains('immersive'),false);run('zoomWindow(c)');assert.equal(window.document.body.classList.contains('immersive'),true);run('zoomWindow(c)');assert.equal(window.document.body.classList.contains('immersive'),false);Object.defineProperty(window.document,'fullscreenElement',{configurable:true,value:null});run('syncImmersive()')});
 check('Alt CapsLock displays and commits the switcher',()=>{window.document.body.dispatchEvent(new window.KeyboardEvent('keydown',{key:'CapsLock',altKey:true,bubbles:true,cancelable:true}));assert.ok(window.document.querySelector('#app-switcher'));window.document.body.dispatchEvent(new window.KeyboardEvent('keyup',{key:'Alt',bubbles:true}));assert.equal(window.document.querySelector('#app-switcher'),null)});
@@ -155,7 +157,7 @@ assert.equal((await actualGit.log({fs:window.migratedGit.fs,dir:window.migratedG
 await run("globalThis.freshGit=gitEnvironment('independent-fixture')");const fresh=await run('freshGit');assert.deepEqual(await fresh.pfs.readdir(fresh.dir),[]);assert.ok((await window.migratedGit.pfs.readdir(window.migratedGit.dir)).includes('.git'));
 
 
-run("globalThis.browserTest=openApp('browser',true);cloud.ready=false");
+run("renderers.browser=legacyBrowserRenderer;globalThis.browserTest=openApp('browser',true);cloud.ready=false");
 
 window.open=()=>{throw Error('External browsing is forbidden')};
 await run("navigate(browserTest,'https://github.com/path')");
@@ -184,6 +186,7 @@ window.fetch=async()=>Response.json({error:'Sign in to Atelier to browse.'},{sta
 check('Reader reports authentication failure without hanging',()=>assert.match(run("q(browserTest,'.web-body').textContent"),/Sign in to Atelier/));
 window.fetch=beforeReaderFetch;window.AbortSignal.any=previousAbortAny;
 run('browserTest.cleanup()');check('Closing browser removes its transport and frame',()=>assert.equal(run('browserTest.state.browserFrame'),null));
+run('renderers.browser=renderTabbedBrowser');
 const originalFetch=window.fetch;window.fetch=async()=>({status:401,ok:false});
 run("cloud.busy=false;cloud.running=null;cloud.loading=null;clearTimeout(cloud.timer);cloud.guest=false;files.push({id:'private-test',name:'Secret.txt',parent:'documents',type:'text'});localOwner='previous-account'");
 await run('loadCloud()');

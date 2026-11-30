@@ -45,7 +45,7 @@ export function createBrowserServer({publicOrigin,atelierOrigin='https://atelier
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||6769),publicOrigin=process.env.PUBLIC_ORIGIN||(process.env.RENDER_EXTERNAL_URL);
  if(process.env.NODE_ENV==='production'&&!publicOrigin)throw Error('Set PUBLIC_ORIGIN to the HTTPS service URL.');
- const server=createBrowserServer({publicOrigin,atelierOrigin:process.env.ATELIER_ORIGIN});
+ const server=createBrowserServer({publicOrigin,atelierOrigin:process.env.ATELIER_ORIGIN||(process.env.NODE_ENV==='production'?'https://atelier.run.place':'http://127.0.0.1:5173')});
  server.listen(port,process.env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1',()=>console.log('Atelier Browser ready on port '+port));
  for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{server.closeRelay();server.close(()=>process.exit(0))});
 }
