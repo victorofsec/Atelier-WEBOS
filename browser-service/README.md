@@ -52,3 +52,9 @@ YouTube watch pages and Shorts use the original site through Scramjet, without c
 The service worker holds proxy requests during controller reconnection after worker suspension, instead of letting them fall through to the static server as 404s. Reconnection times out with a retryable 503; account cookies are not cleared.
 
 With the desktop dependencies installed, `node test-ui-local.mjs` verifies internal tabs, original YouTube routes and popup handling in a DOM harness. `npm test` includes service-worker restart routing tests. These checks do not verify authenticated Gmail or actual video playback.
+
+### Chromium view-transition workaround
+
+YouTube's original UI is retained, with view-transition animations skipped using the workaround recommended by a Scramjet maintainer in [issue #222](https://github.com/MercuryWorkshop/scramjet/issues/222). The native transition object and update callback remain intact. This addresses the reported Chromium crash path, not video-server 403 responses.
+
+The Diagnostics button displays local, in-memory request counts grouped by a fixed list of service hosts (all others are grouped together). It records neither complete URLs nor headers, bodies, cookies or error messages. It sends nothing to a telemetry server. Pending counts end when response headers arrive; they do not prove completion of a streamed response. Gmail loading is still under investigation.

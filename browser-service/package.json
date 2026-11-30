@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.mjs",
-    "test": "node --test test-server.mjs test-worker.mjs"
+    "test": "node --test test-server.mjs test-worker.mjs test-compatibility.mjs"
   },
   "dependencies": {
     "@mercuryworkshop/libcurl-transport": "2.0.5",

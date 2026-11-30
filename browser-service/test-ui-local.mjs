@@ -1,3 +1,5 @@
+import {installYouTubeCompatibility} from './src/compatibility.js';
+import {observeTransport} from './src/diagnostics.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -13,7 +15,7 @@ class Controller{
  async wait(){}
  createFrame(element,options){const frame={element,hooks:{init:{post:[]}},go(url){this.lastURL=url},reload(){}};options.plugins.forEach(plugin=>plugin.install(frame));this.frames.push(frame);return frame}
 }
-const context=vm.createContext({window:dom.window,location:dom.window.location,parent:{postMessage(){}},document:dom.window.document,navigator:{serviceWorker:{controller:{},register:async()=>{},ready:Promise.resolve()}},$scramjetController:{Controller,ManagedPlugin},Libcurl:class{},webAddress,popupHandle,MutationObserver:dom.window.MutationObserver,URL,URLSearchParams,setTimeout:()=>0,clearTimeout(){}});
+const context=vm.createContext({window:dom.window,location:dom.window.location,parent:{postMessage(){}},document:dom.window.document,navigator:{serviceWorker:{controller:{},register:async()=>{},ready:Promise.resolve()}},$scramjetController:{Controller,ManagedPlugin},Libcurl:class{async request(){}},installYouTubeCompatibility,observeTransport,webAddress,popupHandle,MutationObserver:dom.window.MutationObserver,URL,URLSearchParams,setTimeout:()=>0,clearTimeout(){}});
 const source=fs.readFileSync(new URL('src/app.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'');
 await vm.runInContext('(async()=>{'+source+'})()',context);
 const doc=dom.window.document;assert.equal(doc.querySelectorAll('.tab').length,1);
