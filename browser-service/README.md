@@ -45,8 +45,10 @@ This directory is licensed under AGPL-3.0-only; see `LICENSE`. The browser's **S
 
 Upstream projects: [Scramjet and controller](https://github.com/MercuryWorkshop/scramjet), [CurlTransport](https://github.com/MercuryWorkshop/CurlTransport), [libcurl.js](https://github.com/ading2210/libcurl.js), and [wisp-js](https://github.com/MercuryWorkshop/wisp-js). Retain their licenses when redistributing.
 
-## YouTube compatibility
+## Browser compatibility
 
-Long-form video URLs and links use the official YouTube privacy-enhanced embed inside the current tab, avoiding Scramjet's reported STATUS_BREAKPOINT failure on long-form watch pages (upstream issue #222). Shorts, search and browsing pages still use Scramjet, retaining the native Shorts feed and scrolling. Embedded playback has YouTube's own availability, sign-in and embedding restrictions; this is a workaround, not a confirmed engine-level crash fix. Google account sign-in remains unsupported when Google rejects this embedded browser.
+YouTube watch pages and Shorts use the original site through Scramjet, without conversion to standalone embeds. Playback remains dependent on upstream proxy compatibility and YouTube accepting the relay's requests; a 403 is not silently retried through another player. Google login and Gmail loading are separate compatibility checks.
 
-With the desktop dependencies installed, `node test-ui-local.mjs` verifies internal tabs, native YouTube routing and return navigation in a DOM harness. It does not execute video playback.
+The service worker holds proxy requests during controller reconnection after worker suspension, instead of letting them fall through to the static server as 404s. Reconnection times out with a retryable 503; account cookies are not cleared.
+
+With the desktop dependencies installed, `node test-ui-local.mjs` verifies internal tabs, original YouTube routes and popup handling in a DOM harness. `npm test` includes service-worker restart routing tests. These checks do not verify authenticated Gmail or actual video playback.
