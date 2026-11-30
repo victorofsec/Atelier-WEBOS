@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: atelier-browser
+    runtime: docker
+    plan: free
+    autoDeployTrigger: off
+    rootDir: browser-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: ATELIER_ORIGIN
+        value: https://atelier.run.place

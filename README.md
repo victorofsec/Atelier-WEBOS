@@ -26,6 +26,10 @@ npm start
 
 Open **http://127.0.0.1:5173**. The isolated browser engine runs on port **5174**. Both servers bind only to loopback. The desktop starts without opening any application; the loading screen follows storage, account and application initialization.
 
+## Tabbed browser deployment
+
+The new Scramjet browser and Wisp relay are packaged as a separate Docker service. [Deploy on Render](https://render.com/deploy?repo=https://github.com/victorofsec/Atelier-WEBOS) or follow the [installation guide](browser-service/README.md). The live desktop is switched only after the new endpoint is verified.
+
 ## Applications
 
 - File Explorer: folders, imports, drag and drop, selection, renaming and Trash.

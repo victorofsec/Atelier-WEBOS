@@ -6,3 +6,5 @@ browser-engine/dist/
 .data/
 .env
 *.log
+
+browser-service/dist/

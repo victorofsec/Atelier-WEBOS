@@ -1,0 +1,46 @@
+# Deploy Atelier Browser
+
+This service packages the validated tabbed Scramjet prototype with its own Wisp relay. It runs separately from the desktop and cloud storage. Publishing it does not switch the live desktop automatically.
+
+[Deploy the browser on Render](https://render.com/deploy?repo=https://github.com/victorofsec/Atelier-WEBOS)
+
+1. Sign in to Render and open the deployment link.
+2. Review the `atelier-browser` service. The blueprint selects the **Free** plan and Docker runtime.
+3. Deploy and wait for the service to become **Live**.
+4. Open its HTTPS `onrender.com` URL and verify that GitHub opens inside a tab.
+5. Use that service URL as the desktop browser endpoint. Keep it on a different origin from the desktop so proxied pages cannot access desktop files or account storage.
+
+Render supplies `RENDER_EXTERNAL_URL` automatically. No Wisp URL, API key, database, or DNS change is required. `ATELIER_ORIGIN` defaults to `https://atelier.run.place`; change it if the desktop moves. A custom service domain also requires setting `PUBLIC_ORIGIN` to that exact HTTPS origin.
+
+For manual Render setup, create a Docker Web Service from this repository, set root directory `browser-service`, Dockerfile `./Dockerfile`, Free plan, and health check `/healthz`.
+
+The free service sleeps after 15 idle minutes and may take approximately a minute to wake. Bandwidth and resource quotas apply. See [Render's current free-plan documentation](https://render.com/docs/free). Auto-deployment is off: select **Manual Deploy** when updating this service.
+
+## Local build and verification
+
+Requires Node 24 and npm:
+
+```sh
+cd browser-service
+npm ci
+npm run build
+npm test
+npm start
+```
+
+Open `http://127.0.0.1:6769`. Tests verify static assets, host and relay-origin rejection, Wisp handshake, and an actual certificate-validated HTTPS request to GitHub. They do not establish account-login compatibility. The engine versions match the working prototype; migration to newer stable upstream releases is a separate change.
+
+## Isolation and limits
+
+- Service and desktop must use distinct origins.
+- Frames cannot open native popups or navigate the outer desktop.
+- The relay accepts only its configured browser origin and HTTP ports 80/443; direct IP, private-network, loopback, and UDP destinations are disabled.
+- At most 32 relay sockets and 128 streams per Wisp connection. These caps limit concurrency, not total bandwidth.
+- Origin checks restrict browser clients; they are not authentication against arbitrary non-browser clients. This deployment is a public browser relay. Monitor hosting quotas before opening access to a large audience.
+- Desktop cloud credentials are never passed to this service. Engine cookies are managed by the browser engine, separately from the desktop.
+
+## Source and licensing
+
+This directory is licensed under AGPL-3.0-only; see `LICENSE`. The browser's **Source** link exposes this directory and upstream sources. Exact npm dependencies and integrity hashes are in `package-lock.json`. Build with `npm ci && npm run build`; source modifications are in `src/`, and the relay is `server.mjs`.
+
+Upstream projects: [Scramjet and controller](https://github.com/MercuryWorkshop/scramjet), [CurlTransport](https://github.com/MercuryWorkshop/CurlTransport), [libcurl.js](https://github.com/ading2210/libcurl.js), and [wisp-js](https://github.com/MercuryWorkshop/wisp-js). Retain their licenses when redistributing.
