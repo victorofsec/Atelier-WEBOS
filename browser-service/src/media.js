@@ -5,7 +5,7 @@ export function youtubeEmbed(value,base){
  if(host==='youtu.be')id=url.pathname.split('/')[1];
  else if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(host)){
   if(url.pathname==='/watch')id=url.searchParams.get('v');
-  else if(/^\/(shorts|live|embed)\//.test(url.pathname))id=url.pathname.split('/')[2];
+  else if(/^\/(live|embed)\//.test(url.pathname))id=url.pathname.split('/')[2];
  }
  if(!/^[a-zA-Z0-9_-]{11}$/.test(id||''))return null;
  const embed=new URL('https://www.youtube-nocookie.com/embed/'+id);

@@ -33,6 +33,8 @@ address.value='https://www.youtube.com/results?search_query=test';doc.querySelec
 const youtubePage=new JSDOM('<a href="/watch?v=M7lc1UVf-VE">Video</a>',{url:'https://www.youtube.com/results?search_query=test'});
 instance.frames.at(-1).hooks.init.post[0]({client:{...client,url:new URL(youtubePage.window.location.href)},window:youtubePage.window,isTopLevel:true});
 const click=new youtubePage.window.MouseEvent('click',{bubbles:true,cancelable:true});youtubePage.window.document.querySelector('a').dispatchEvent(click);assert.ok(click.defaultPrevented);assert.equal(new URL(doc.querySelector('.page:not([hidden]) iframe').src).hostname,'www.youtube-nocookie.com');
+address.value='https://www.youtube.com/shorts/M7lc1UVf-VE';doc.querySelector('#navigation').dispatchEvent(new dom.window.Event('submit',{cancelable:true}));assert.equal(instance.frames.at(-1).lastURL,address.value);assert.ok(!doc.querySelector('.page:not([hidden]) iframe').src.includes('youtube-nocookie'));
+console.log('PASS Shorts retain the original page instead of becoming a standalone embed');
 console.log('PASS YouTube: direct URL and captured links avoid proxy player; back to browsing removes native player');
 youtubePage.window.close();page.window.close();dom.window.close();
 

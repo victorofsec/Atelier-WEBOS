@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {server as wisp,logging} from '@mercuryworkshop/wisp-js/server';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
+const versions=JSON.parse(await fs.readFile(path.join(root,'package.json'),'utf8')).dependencies;
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.gz':'application/gzip'};
 logging.set_level(logging.WARN);
 Object.assign(wisp.options,{allow_private_ips:false,allow_loopback_ips:false,allow_direct_ip:false,allow_udp_streams:false,parse_real_ip:false,port_whitelist:[80,443],stream_limit_total:128,stream_limit_per_host:-1});
@@ -22,7 +23,7 @@ export function createBrowserServer({publicOrigin,atelierOrigin='https://atelier
    if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return}
    const url=new URL(req.url,expected);
    const headers={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':`frame-ancestors 'self' ${parent}`,'Cache-Control':'no-cache'};
-   if(url.pathname==='/healthz'){res.writeHead(200,{...headers,'Content-Type':'application/json'}).end(JSON.stringify({status:'ok',engine:'scramjet',version:1}));return}
+   if(url.pathname==='/healthz'){res.writeHead(200,{...headers,'Content-Type':'application/json'}).end(JSON.stringify({status:'ok',engine:'scramjet',version:1,engineVersion:versions['@mercuryworkshop/scramjet'],controllerVersion:versions['@mercuryworkshop/scramjet-controller']}));return}
    let name;try{name=decodeURIComponent(url.pathname)}catch{res.writeHead(400).end();return}
    if(name==='/')name='/index.html';
    const directory=path.join(root,'dist'),filename=path.resolve(directory,'.'+name);

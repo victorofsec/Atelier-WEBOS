@@ -67,7 +67,7 @@ $('#new-tab').onclick=()=>newTab();$('#navigation').onsubmit=event=>{event.preve
 try{
  await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready;
  if(!navigator.serviceWorker.controller)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Browser startup timed out. Reload to retry.')),12000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve()},{once:true})});
- controller=new Controller({serviceworker:navigator.serviceWorker.controller,transport:new Libcurl({wisp:location.origin.replace(/^http/,'ws')+'/wisp/'}),scramjetConfig:{flags:{captureErrors:false,sourcemaps:false}}});
+ controller=new Controller({serviceworker:navigator.serviceWorker.controller,transport:new Libcurl({wisp:location.origin.replace(/^http/,'ws')+'/wisp/'})});
  await Promise.race([controller.wait(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Browser startup timed out. Reload to retry.')),15000))]);status('Ready');newTab(new URLSearchParams(location.hash.slice(1)).get('url')||'');parent.postMessage({atelierBrowserService:1,type:'ready'},'*');
 }catch(error){status(error.message)}
 

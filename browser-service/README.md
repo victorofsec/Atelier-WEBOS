@@ -28,7 +28,7 @@ npm test
 npm start
 ```
 
-Open `http://127.0.0.1:6769`. Tests verify static assets, host and relay-origin rejection, Wisp handshake, and an actual certificate-validated HTTPS request to GitHub. They do not establish account-login compatibility. The engine versions match the working prototype; migration to newer stable upstream releases is a separate change.
+Open `http://127.0.0.1:6769`. Tests verify static assets, host and relay-origin rejection, Wisp handshake, and an actual certificate-validated HTTPS request to GitHub. They do not establish account-login compatibility. The engine uses stable Scramjet 2.1.0 with controller 0.1.0 and upstream default compatibility flags. Google account acceptance must still be verified interactively.
 
 ## Isolation and limits
 
@@ -47,6 +47,6 @@ Upstream projects: [Scramjet and controller](https://github.com/MercuryWorkshop/
 
 ## YouTube compatibility
 
-Video URLs and video links use the official YouTube privacy-enhanced embed inside the current tab, avoiding Scramjet's reported STATUS_BREAKPOINT failure on long-form watch pages (upstream issue #222). The search and browsing pages still use Scramjet. Embedded playback has YouTube's own availability, sign-in and embedding restrictions; this is a workaround, not a confirmed engine-level crash fix. Google account sign-in remains unsupported when Google rejects this embedded browser.
+Long-form video URLs and links use the official YouTube privacy-enhanced embed inside the current tab, avoiding Scramjet's reported STATUS_BREAKPOINT failure on long-form watch pages (upstream issue #222). Shorts, search and browsing pages still use Scramjet, retaining the native Shorts feed and scrolling. Embedded playback has YouTube's own availability, sign-in and embedding restrictions; this is a workaround, not a confirmed engine-level crash fix. Google account sign-in remains unsupported when Google rejects this embedded browser.
 
 With the desktop dependencies installed, `node test-ui-local.mjs` verifies internal tabs, native YouTube routing and return navigation in a DOM harness. It does not execute video playback.
