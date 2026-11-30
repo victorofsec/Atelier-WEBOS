@@ -44,3 +44,7 @@ Open `http://127.0.0.1:6769`. Tests verify static assets, host and relay-origin 
 This directory is licensed under AGPL-3.0-only; see `LICENSE`. The browser's **Source** link exposes this directory and upstream sources. Exact npm dependencies and integrity hashes are in `package-lock.json`. Build with `npm ci && npm run build`; source modifications are in `src/`, and the relay is `server.mjs`.
 
 Upstream projects: [Scramjet and controller](https://github.com/MercuryWorkshop/scramjet), [CurlTransport](https://github.com/MercuryWorkshop/CurlTransport), [libcurl.js](https://github.com/ading2210/libcurl.js), and [wisp-js](https://github.com/MercuryWorkshop/wisp-js). Retain their licenses when redistributing.
+
+## YouTube compatibility
+
+Video URLs and video links use the official YouTube privacy-enhanced embed inside the current tab, avoiding Scramjet's reported STATUS_BREAKPOINT failure on long-form watch pages (upstream issue #222). The search and browsing pages still use Scramjet. Embedded playback has YouTube's own availability, sign-in and embedding restrictions; this is a workaround, not a confirmed engine-level crash fix. Google account sign-in remains unsupported when Google rejects this embedded browser.

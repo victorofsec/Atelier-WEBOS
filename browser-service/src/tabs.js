@@ -10,7 +10,7 @@ export function webAddress(value,base){
  return url.href;
 }
 export function popupHandle(tab,{navigate,activate,close,base}){
- const location={assign:value=>navigate(tab,webAddress(value,base)),replace:value=>navigate(tab,webAddress(value,base)),reload:()=>tab.frame.reload(),toString:()=>tab.url||'about:blank'};
+ const location={assign:value=>navigate(tab,webAddress(value,base)),replace:value=>navigate(tab,webAddress(value,base)),reload:()=>navigate(tab,tab.url),toString:()=>tab.url||'about:blank'};
  Object.defineProperty(location,'href',{get:()=>tab.url||'about:blank',set:value=>location.assign(value)});
  const handle={focus:()=>activate(tab),close:()=>close(tab),get closed(){return tab.closed},get document(){return tab.element.contentDocument},postMessage:(...args)=>tab.element.contentWindow?.postMessage(...args)};
  Object.defineProperty(handle,'location',{get:()=>location,set:value=>location.assign(value)});return handle;
