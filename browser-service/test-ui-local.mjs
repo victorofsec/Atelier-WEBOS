@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import {youtubeEmbed} from './src/media.js';
 import {webAddress,popupHandle} from './src/tabs.js';
-const require=createRequire(new URL('../../atelier/package.json',import.meta.url));
+const require=createRequire(new URL('../package.json',import.meta.url));
 const {JSDOM}=require('jsdom');
 const dom=new JSDOM(fs.readFileSync(new URL('src/index.html',import.meta.url),'utf8'),{url:'http://127.0.0.1:6767/',pretendToBeVisual:true});
 let instance;
