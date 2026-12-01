@@ -29,3 +29,10 @@ input[type=range],.setting-row .switch{cursor:url('assets/cursor.svg') 3 2,defau
 input[type=range]::-webkit-slider-thumb{cursor:url('assets/cursor.svg') 3 2,default}
 input[type=range]::-moz-range-thumb{cursor:url('assets/cursor.svg') 3 2,default}
 #lock{backdrop-filter:none}.window.window-gesture{animation:none;transition:none}
+
+/* Consistent resize cursors, including pointer capture across embedded pages. */
+.resize-n,.resize-s{cursor:url('assets/cursors/ns.svg') 12 12,ns-resize!important}
+.resize-e,.resize-w{cursor:url('assets/cursors/ew.svg') 12 12,ew-resize!important}
+.resize-nw,.resize-se{cursor:url('assets/cursors/nwse.svg') 12 12,nwse-resize!important}
+.resize-ne,.resize-sw{cursor:url('assets/cursors/nesw.svg') 12 12,nesw-resize!important}
+body.dragging-window,body.dragging-window *{cursor:var(--gesture-cursor,url('assets/cursor.svg') 3 2,default)!important}

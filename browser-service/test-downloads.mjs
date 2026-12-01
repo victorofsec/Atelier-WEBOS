@@ -1,0 +1,10 @@
+﻿import assert from 'node:assert/strict';
+let receive;globalThis.window={addEventListener(_type,fn){receive=fn}};
+let calls=0;globalThis.parent={postMessage(data,origin,ports){calls++;assert.equal(origin,'https://atelier.run.place');assert.equal(data.name,'photo.png');assert.equal(data.blob.size,3);ports[0].postMessage({saved:true});ports[0].close()}};
+const {attachmentName,downloadName,saveDownload}=await import('./src/downloads.js');
+assert.equal(attachmentName('inline; filename="photo.png"'),null);
+assert.equal(attachmentName("attachment; filename*=UTF-8''photo%20test.png"),'photo test.png');
+assert.equal(downloadName('../../photo.png'),'photo.png');
+receive({source:parent,origin:'https://atelier.run.place',data:{atelierDesktop:1,type:'connect'}});
+await saveDownload(new Blob(['abc']),'photo.png');assert.equal(calls,1);
+console.log('PASS attachment parsing and acknowledged file transfer to the desktop');

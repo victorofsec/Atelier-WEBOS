@@ -11,7 +11,19 @@ function renderTabbedBrowser(w){
  const slot=q(w,'.tabbed-browser'),overlay=q(w,'.browser-startup'),frame=document.createElement('iframe');s.tabbedFrame=frame;
  frame.title='Atelier Browser';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-downloads');frame.style.cssText='display:block;width:100%;height:100%;border:0';
  let timer;
- const ready=e=>{if(e.origin===TABBED_BROWSER_ORIGIN&&e.source===frame.contentWindow&&e.data?.atelierBrowserService===1&&e.data.type==='ready'){clearTimeout(timer);overlay.hidden=true;overlay.style.display='none'}};
+ let incoming=0;
+ const ready=async e=>{
+  if(e.origin!==TABBED_BROWSER_ORIGIN||e.source!==frame.contentWindow||e.data?.atelierBrowserService!==1)return;
+  if(e.data.type==='ready'){clearTimeout(timer);overlay.hidden=true;overlay.style.display='none';frame.contentWindow.postMessage({atelierDesktop:1,type:'connect'},TABBED_BROWSER_ORIGIN);return}
+  if(e.data.type!=='download'||!e.ports?.[0])return;
+  const port=e.ports[0];
+  if(!(e.data.blob instanceof Blob)||typeof e.data.name!=='string'||e.data.blob.size>64*1024*1024*1024||incoming>=3){port.postMessage({saved:false,error:'Download is invalid or too many imports are in progress.'});port.close();return}
+  incoming++;
+  try{const file=new File([e.data.blob],e.data.name.slice(0,200),{type:e.data.blob.type});const result=await readImports([file],'downloads');port.postMessage({saved:result.imported===1,error:result.failures[0]});if(result.imported)toast('Saved '+file.name+' to Downloads')}
+  catch{port.postMessage({saved:false,error:'Could not import the downloaded file.'})}
+  finally{incoming--;port.close()}
+ };
+
  window.addEventListener('message',ready);
  const start=()=>{clearTimeout(timer);overlay.hidden=false;overlay.style.display='grid';overlay.querySelector('h3').textContent='Starting browser…';frame.src=TABBED_BROWSER_ORIGIN+'/'+hash;timer=setTimeout(()=>{overlay.querySelector('h3').textContent='Browser is taking longer to start';overlay.querySelector('p').textContent='The browser service may be waking up. Retry in a moment.'},90000)};
  q(w,'[data-browser-retry]').onclick=start;slot.append(frame);start();

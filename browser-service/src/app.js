@@ -1,3 +1,5 @@
+import {installBrowserCursor} from './cursors.js';
+import {saveDownload,savePageResource,attachmentName} from './downloads.js';
 import {createGmailTrace,gmailDebugConfig} from './gmail-trace.js';
 import {isExistingPageTarget} from './frame-targets.js';
 import {installYouTubeCompatibility} from './compatibility.js';
@@ -20,10 +22,18 @@ function shortcuts(event){if(!(event.ctrlKey||event.metaKey)||event.altKey)retur
 class InternalTabs extends ManagedPlugin{
  constructor(tab){super('atelier-internal-tabs',[]);this.tab=tab}
  install(frame){super.install(frame);const tab=this.tab;
+  this.tap(frame.hooks.fetch.response,async(context,props)=>{
+   if(!['document','iframe'].includes(context.parsed?.destination))return;
+   const response=props.response,name=attachmentName(response.headers.get('content-disposition'));
+   if(!name||response.status<200||response.status>=300)return;
+   try{status('Saving '+name+'...');await saveDownload(await new Response(response.body,{headers:{'Content-Type':response.headers.get('content-type')||'application/octet-stream'}}).blob(),name);status('Saved to Downloads')}
+   catch(error){status(error.message)}
+   response.status=204;response.statusText='No Content';response.body='';response.headers.delete('content-disposition');response.headers.delete('content-length');
+  });
   this.tap(frame.hooks.error.request,context=>{if(tab.url.startsWith('https://mail.google.com/'))tab.gmailTrace.engineError(context.error)});
   this.tap(frame.hooks.init.post,context=>{
    const {client,window:win}=context;
-   installYouTubeCompatibility(client,win);
+   installYouTubeCompatibility(client,win);installBrowserCursor(win);
    tab.gmailTrace.install(client,win);
    win.addEventListener('error',event=>readDiagnostics.runtime?.(client.url,event.error?.name));
    win.addEventListener('unhandledrejection',event=>readDiagnostics.runtime?.(client.url,event.reason?.name));
@@ -38,17 +48,23 @@ class InternalTabs extends ManagedPlugin{
     if(isExistingPageTarget(ctx.args[1],tab.element.contentWindow))return ctx.return(ctx.call());
     return ctx.return(open(ctx.args[0],ctx.args[1]));
    }});
-   const link=event=>{const a=event.target.closest?.('a[href]');if(!a||event.defaultPrevented)return;const target=a.getAttribute('target');if(event.type==='auxclick'&&event.button!==1)return;if(event.type==='click'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&(!target||isExistingPageTarget(target,tab.element.contentWindow)))return;event.preventDefault();open(a.getAttribute('href'),target&&target!=='_self'?target:'_blank')};
+   const link=event=>{const a=event.target.closest?.('a[href]');if(!a||event.defaultPrevented)return;
+    if(a.hasAttribute('download')){event.preventDefault();status('Downloading...');savePageResource(win,client,a.href,a.getAttribute('download')).then(()=>status('Saved to Downloads'),error=>status(error.message));return}const target=a.getAttribute('target');if(event.type==='auxclick'&&event.button!==1)return;if(event.type==='click'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&(!target||isExistingPageTarget(target,tab.element.contentWindow)))return;event.preventDefault();open(a.getAttribute('href'),target&&target!=='_self'?target:'_blank')};
    win.document.addEventListener('click',link);win.document.addEventListener('auxclick',link);win.document.addEventListener('submit',event=>{const submitter=event.submitter;const target=submitter?.getAttribute('formtarget')??event.target.target;if(target&&!isExistingPageTarget(target,tab.element.contentWindow)){if(submitter?.hasAttribute('formtarget'))submitter.setAttribute('formtarget','_self');else event.target.target='_self'}},true);win.addEventListener('keydown',shortcuts,true);
    win.document.addEventListener('contextmenu',event=>{
-    const anchor=event.target.closest?.('a[href]');if(!anchor)return;event.preventDefault();
+    const anchor=event.target.closest?.('a[href]'),img=event.target.closest?.('img');event.preventDefault();
     win.document.querySelector('[data-atelier-link-menu]')?.remove();
-    const menu=win.document.createElement('button');menu.dataset.atelierLinkMenu='';menu.textContent='Open link in new tab';
-    menu.style.cssText='position:fixed;z-index:2147483647;padding:12px 16px;border:1px solid #8885;border-radius:10px;background:#292b30;color:white;box-shadow:0 8px 24px #0005;font:13px system-ui;cursor:pointer';
-    menu.style.left=Math.max(0,Math.min(event.clientX,win.innerWidth-190))+'px';menu.style.top=Math.max(0,Math.min(event.clientY,win.innerHeight-48))+'px';
-    menu.onclick=()=>{open(anchor.getAttribute('href'));menu.remove()};win.document.documentElement.append(menu);
-    const dismiss=event=>{if(event.target!==menu){menu.remove();win.document.removeEventListener('pointerdown',dismiss,true)}};
-    win.document.addEventListener('pointerdown',dismiss,true);menu.addEventListener('click',()=>win.document.removeEventListener('pointerdown',dismiss,true),{once:true});
+    const menu=win.document.createElement('div');menu.dataset.atelierLinkMenu='';
+    menu.style.cssText='position:fixed;z-index:2147483647;padding:5px;border:1px solid #8885;border-radius:10px;background:#292b30ee;color:white;box-shadow:0 8px 24px #0005;font:13px system-ui;backdrop-filter:blur(20px)';
+    menu.style.left=Math.max(0,Math.min(event.clientX,win.innerWidth-220))+'px';menu.style.top=Math.max(0,Math.min(event.clientY,win.innerHeight-180))+'px';
+    const dismiss=()=>{menu.remove();win.document.removeEventListener('pointerdown',outside,true);win.removeEventListener('keydown',escape,true)};
+    const outside=event=>{if(!menu.contains(event.target))dismiss()},escape=event=>{if(event.key==='Escape')dismiss()};
+    const add=(label,action)=>{const button=win.document.createElement('button');button.textContent=label;button.style.cssText='display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-radius:5px;padding:8px 12px;font:inherit';button.onpointerenter=()=>button.style.background='#4584c7';button.onpointerleave=()=>button.style.background='transparent';button.onclick=()=>{dismiss();Promise.resolve().then(action).catch(error=>status(error.message))};menu.append(button)};
+    const save=async(value,name)=>{status('Downloading...');await savePageResource(win,client,value,name);status('Saved to Downloads')};
+    if(img)add('Save image to Downloads',()=>save(img.currentSrc||img.src));
+    if(anchor){add('Open link in new tab',()=>open(anchor.getAttribute('href')));add('Download linked file',()=>save(anchor.href,anchor.getAttribute('download')))}
+    add('Reload page',()=>tab.frame.reload());
+    win.document.documentElement.append(menu);win.document.addEventListener('pointerdown',outside,true);win.addEventListener('keydown',escape,true);
    });
    if(!context.isTopLevel)return;
    remember(tab,client.url.href);this.tap(client.hooks.lifecycle.navigate,(_ctx,props)=>{try{const url=webAddress(props.url,client.url.href);remember(tab,url)}catch{}});
