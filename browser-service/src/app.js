@@ -1,3 +1,4 @@
+import {createGmailTrace} from './gmail-trace.js';
 import {isExistingPageTarget} from './frame-targets.js';
 import {installYouTubeCompatibility} from './compatibility.js';
 import {observeTransport} from './diagnostics.js';
@@ -19,9 +20,11 @@ function shortcuts(event){if(!(event.ctrlKey||event.metaKey)||event.altKey)retur
 class InternalTabs extends ManagedPlugin{
  constructor(tab){super('atelier-internal-tabs',[]);this.tab=tab}
  install(frame){super.install(frame);const tab=this.tab;
+  this.tap(frame.hooks.error.request,context=>{if(tab.url.startsWith('https://mail.google.com/'))tab.gmailTrace.engineError(context.error)});
   this.tap(frame.hooks.init.post,context=>{
    const {client,window:win}=context;
    installYouTubeCompatibility(client,win);
+   tab.gmailTrace.install(client,win);
    win.addEventListener('error',event=>readDiagnostics.runtime?.(client.url,event.error?.name));
    win.addEventListener('unhandledrejection',event=>readDiagnostics.runtime?.(client.url,event.reason?.name));
    const open=(value,target='_blank')=>{
@@ -56,7 +59,7 @@ class InternalTabs extends ManagedPlugin{
 }
 function newTab(url='',name=''){
  if(!controller){status('Browser is still starting.');return null}if(tabs.length>=24){status('Close a tab before opening another (24 maximum).');return null}
- const tab={name,url:'',history:[],index:-1,closed:false};tab.panel=document.createElement('section');tab.panel.className='page';tab.panel.setAttribute('role','tabpanel');tab.element=document.createElement('iframe');tab.element.title='Website';tab.element.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-downloads');tab.home=document.createElement('div');tab.home.className='welcome';tab.home.innerHTML='<h1>Atelier Browser</h1><p>Search or enter an address above.</p><div><button data-url="https://github.com/">GitHub</button><button data-url="https://www.ecoledirecte.com/">ÉcoleDirecte</button></div>';tab.home.querySelectorAll('[data-url]').forEach(button=>button.onclick=()=>navigate(tab,button.dataset.url));tab.panel.append(tab.element,tab.home);$('#pages').append(tab.panel);
+ const tab={name,url:'',history:[],index:-1,closed:false,gmailTrace:createGmailTrace()};tab.panel=document.createElement('section');tab.panel.className='page';tab.panel.setAttribute('role','tabpanel');tab.element=document.createElement('iframe');tab.element.title='Website';tab.element.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-downloads');tab.home=document.createElement('div');tab.home.className='welcome';tab.home.innerHTML='<h1>Atelier Browser</h1><p>Search or enter an address above.</p><div><button data-url="https://github.com/">GitHub</button><button data-url="https://www.ecoledirecte.com/">ÉcoleDirecte</button></div>';tab.home.querySelectorAll('[data-url]').forEach(button=>button.onclick=()=>navigate(tab,button.dataset.url));tab.panel.append(tab.element,tab.home);$('#pages').append(tab.panel);
  tab.button=document.createElement('div');tab.button.className='tab';tab.button.setAttribute('role','tab');tab.label=document.createElement('span');tab.label.className='tab-label';tab.label.textContent='New tab';const close=document.createElement('button');close.className='close-tab';close.textContent='×';close.setAttribute('aria-label','Close tab');close.onclick=event=>{event.stopPropagation();closeTab(tab)};tab.button.append(tab.label,close);tab.button.onclick=()=>activate(tab);tab.button.onkeydown=event=>{if(event.key==='Enter'||event.key===' ')activate(tab)};$('#tabs').append(tab.button);
  tab.frame=controller.createFrame(tab.element,{plugins:[new InternalTabs(tab)]});tab.element.onload=()=>{tab.button.dataset.loading='false';if(tab===active)status(/accounts\.google\.com\/.*signin\/rejected/i.test(tab.url)?'Google has rejected sign-in in this embedded browser. Retrying here may not help.':'Ready')};tabs.push(tab);activate(tab);if(url)navigate(tab,url);else $('#address').focus();return tab;
 }
@@ -73,9 +76,9 @@ try{
 
 window.addEventListener('hashchange',()=>{const address=new URLSearchParams(location.hash.slice(1)).get('url');if(address&&controller)newTab(address)});
 
-$('#diagnostics').onclick=()=>{$('#diagnostic-text').textContent='Connection: '+transportName+'\n'+readDiagnostics();$('#diagnostic-panel').showModal()};
+$('#diagnostics').onclick=()=>{$('#diagnostic-text').textContent='Connection: '+transportName+'\n'+readDiagnostics()+'\n\n'+(active?.gmailTrace.report()||'');$('#diagnostic-panel').showModal()};
 $('#diagnostic-close').onclick=()=>$('#diagnostic-panel').close();
-$('#diagnostic-refresh').onclick=()=>$('#diagnostic-text').textContent='Connection: '+transportName+'\n'+readDiagnostics();
+$('#diagnostic-refresh').onclick=()=>$('#diagnostic-text').textContent='Connection: '+transportName+'\n'+readDiagnostics()+'\n\n'+(active?.gmailTrace.report()||'');
 
 $('#alternate-connection').onclick=async()=>{
  const button=$('#alternate-connection');if(!controller||button.disabled)return;

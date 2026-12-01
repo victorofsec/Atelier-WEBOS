@@ -68,3 +68,7 @@ Stream diagnostics now count active, completed, failed and cancelled response bo
 ### Page-owned frame targets
 
 The tab integration delegates `window.open` targeting an existing frame (including `_self`, `_parent` and `_top`) to Scramjet's own implementation, preserving the returned window handle. Links and forms targeting existing frames are not redirected to Atelier tabs. New popup windows still stay inside Atelier, and the outer iframe retains its popup restriction. This fixes target handling in the integration; Gmail startup still requires validation with an authenticated session.
+
+### Gmail execution trace
+
+Diagnostics includes per-tab counters for Gmail's database-open outcomes, worker creation/errors, blocked resources/policy events and controller request errors. Instrumentation is limited to mail.google.com documents; it observes the operations performed by the page without opening or deleting any database. It records no database names, data, error messages, stacks or worker URLs. Counts are cumulative for the tab lifetime. This is diagnostic instrumentation, not a confirmed Gmail compatibility fix.

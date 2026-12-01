@@ -1,3 +1,4 @@
+import {createGmailTrace} from './src/gmail-trace.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {installYouTubeCompatibility} from './src/compatibility.js';
@@ -54,4 +55,28 @@ test('cancellation is forwarded and is not reported as network failure',async()=
 test('runtime diagnostics exclude error messages and custom names',()=>{
  const report=observeTransport({request(){}});report.runtime(new URL('https://mail.google.com/'),'TypeError');report.runtime(new URL('https://mail.google.com/'),'secret error content');
  assert.match(report(),/TypeError:1/);assert.match(report(),/Other:1/);assert.doesNotMatch(report(),/secret/);
+});
+
+test('Gmail trace preserves requests and counts blocked/success without accessing database contents',()=>{
+ const trace=createGmailTrace(),hooks={};
+ const win=new EventTarget();win.IDBFactory={prototype:{open(){}}};
+ trace.install({url:new URL('https://mail.google.com/'),Proxy(name,hook){hooks[name]=hook}},win);
+ const request=new EventTarget();let returned;
+ Object.defineProperty(request,'result',{get(){assert.fail('must not inspect database')}});
+ hooks['IDBFactory.prototype.open'].apply({call(){return request},return(value){returned=value}});
+ assert.equal(returned,request);assert.match(trace.report(),/pending: 1/);
+ request.dispatchEvent(new Event('blocked'));assert.match(trace.report(),/database blocked: 1/);
+ request.dispatchEvent(new Event('success'));assert.match(trace.report(),/pending: 0/);assert.match(trace.report(),/database opened: 1/);
+});
+test('Gmail trace is inactive on other sites and excludes exception details',()=>{
+ const trace=createGmailTrace();trace.install({url:new URL('https://youtube.com/'),Proxy(){assert.fail('unrelated site')}},{});
+ trace.engineError(new TypeError('secret token'));assert.match(trace.report(),/engine error TypeError: 1/);assert.doesNotMatch(trace.report(),/secret/);
+});
+test('Gmail trace preserves worker and synchronous database exceptions',()=>{
+ const trace=createGmailTrace(),hooks={},win=new EventTarget();win.Worker=function(){};win.IDBFactory={prototype:{open(){}}};
+ trace.install({url:new URL('https://mail.google.com/'),Proxy(name,hook){hooks[name]=hook}},win);
+ const error=new DOMException('secret','SecurityError');assert.throws(()=>hooks['IDBFactory.prototype.open'].apply({call(){throw error}}),value=>value===error);
+ assert.match(trace.report(),/pending: 0/);assert.match(trace.report(),/database exception SecurityError: 1/);
+ const worker=new EventTarget();let returned;hooks.Worker.construct({call(){return worker},return(value){returned=value}});assert.equal(returned,worker);
+ worker.dispatchEvent(new Event('error'));assert.match(trace.report(),/Worker errors: 1/);assert.doesNotMatch(trace.report(),/secret/);
 });

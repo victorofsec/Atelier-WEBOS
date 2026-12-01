@@ -1,3 +1,4 @@
+import {createGmailTrace} from './src/gmail-trace.js';
 import {isExistingPageTarget} from './src/frame-targets.js';
 import {installYouTubeCompatibility} from './src/compatibility.js';
 import {observeTransport} from './src/diagnostics.js';
@@ -14,9 +15,9 @@ class ManagedPlugin{install(frame){this.frame=frame}tap(hook,fn){hook.push(fn)}}
 class Controller{
  constructor(){instance=this;this.frames=[]}
  async wait(){}
- createFrame(element,options){const frame={element,hooks:{init:{post:[]}},go(url){this.lastURL=url},reload(){}};options.plugins.forEach(plugin=>plugin.install(frame));this.frames.push(frame);return frame}
+ createFrame(element,options){const frame={element,hooks:{init:{post:[]},error:{request:[]}},go(url){this.lastURL=url},reload(){}};options.plugins.forEach(plugin=>plugin.install(frame));this.frames.push(frame);return frame}
 }
-const context=vm.createContext({window:dom.window,location:dom.window.location,parent:{postMessage(){}},document:dom.window.document,navigator:{serviceWorker:{controller:{},register:async()=>{},ready:Promise.resolve()}},$scramjetController:{Controller,ManagedPlugin},Libcurl:class{async request(){}},installYouTubeCompatibility,observeTransport,isExistingPageTarget,webAddress,popupHandle,MutationObserver:dom.window.MutationObserver,ReadableStream,URL,URLSearchParams,setTimeout:()=>0,clearTimeout(){}});
+const context=vm.createContext({window:dom.window,location:dom.window.location,parent:{postMessage(){}},document:dom.window.document,navigator:{serviceWorker:{controller:{},register:async()=>{},ready:Promise.resolve()}},$scramjetController:{Controller,ManagedPlugin},Libcurl:class{async request(){}},installYouTubeCompatibility,observeTransport,isExistingPageTarget,createGmailTrace,webAddress,popupHandle,MutationObserver:dom.window.MutationObserver,ReadableStream,URL,URLSearchParams,setTimeout:()=>0,clearTimeout(){}});
 const source=fs.readFileSync(new URL('src/app.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'');
 await vm.runInContext('(async()=>{'+source+'})()',context);
 const doc=dom.window.document;assert.equal(doc.querySelectorAll('.tab').length,1);
