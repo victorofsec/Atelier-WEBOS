@@ -1,4 +1,4 @@
-import {createGmailTrace} from './gmail-trace.js';
+import {createGmailTrace,gmailDebugConfig} from './gmail-trace.js';
 import {isExistingPageTarget} from './frame-targets.js';
 import {installYouTubeCompatibility} from './compatibility.js';
 import {observeTransport} from './diagnostics.js';
@@ -70,7 +70,7 @@ try{
  const transport=new Libcurl({wisp:location.origin.replace(/^http/,'ws')+'/wisp/'});
  readDiagnostics=observeTransport(transport);
  transports.set('libcurl',{transport,report:readDiagnostics});
- controller=new Controller({serviceworker:navigator.serviceWorker.controller,transport});
+ controller=new Controller({serviceworker:navigator.serviceWorker.controller,transport,scramjetConfig:gmailDebugConfig});
  await Promise.race([controller.wait(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Browser startup timed out. Reload to retry.')),15000))]);status('Ready');newTab(new URLSearchParams(location.hash.slice(1)).get('url')||'');parent.postMessage({atelierBrowserService:1,type:'ready'},'*');
 }catch(error){status(error.message)}
 

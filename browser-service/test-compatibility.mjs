@@ -1,4 +1,4 @@
-import {createGmailTrace} from './src/gmail-trace.js';
+import {createGmailTrace,gmailDebugConfig,caughtCategory} from './src/gmail-trace.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {installYouTubeCompatibility} from './src/compatibility.js';
@@ -79,4 +79,17 @@ test('Gmail trace preserves worker and synchronous database exceptions',()=>{
  assert.match(trace.report(),/pending: 0/);assert.match(trace.report(),/database exception SecurityError: 1/);
  const worker=new EventTarget();let returned;hooks.Worker.construct({call(){return worker},return(value){returned=value}});assert.equal(returned,worker);
  worker.dispatchEvent(new Event('error'));assert.match(trace.report(),/Worker errors: 1/);assert.doesNotMatch(trace.report(),/secret/);
+});
+
+test('caught-error instrumentation is scoped to Gmail, not login or YouTube',()=>{
+ const pattern=new RegExp(Object.keys(gmailDebugConfig.siteFlags)[0]);
+ assert.ok(pattern.test('https://mail.google.com/mail/u/0/'));
+ for(const url of ['https://accounts.google.com/','https://youtube.com/','https://mailXgoogleXcom/','https://mail.google.com.evil.example/'])assert.equal(pattern.test(url),false);
+});
+test('caught exceptions retain only fixed categories; no messages or stacks are logged',()=>{
+ const trace=createGmailTrace(),win=new EventTarget();
+ trace.install({url:new URL('https://mail.google.com/'),Proxy(){}},win);
+ const error=new TypeError('Cannot read properties of undefined (secret mail)');error.stack='secret stack';
+ win.$scramerr(error);assert.match(trace.report(),/caught TypeError \/ missing object: 1/);assert.doesNotMatch(trace.report(),/secret/);
+ assert.equal(caughtCategory(new Error('private email content')),'unclassified');
 });
