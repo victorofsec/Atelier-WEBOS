@@ -61,16 +61,18 @@ finishSwitch=function(){dismissSwitcher(true)};
 let wallpaperRequest=0;
 async function setFileWallpaper(file,key='wall'){
  if(!['wall','lockWall'].includes(key)||!file||!visible(file)||fileKind(file)!=='image')return false;
- const source=file.content;
- if(typeof source!=='string'||! /^(data:|assets\/|\/api\/blob\/)/.test(source)){toast('This file does not contain a readable image.');return false}
+ let source=file.content;
+ if(typeof source!=='string'||! /^(data:|blob:|assets\/|\/api\/blob\/)/.test(source)){toast('This file does not contain a readable image.');return false}
  const request=++wallpaperRequest;let timer;
  try{
+  toast('Loading wallpaper...');
   const image=new Image();image.src=source;
-  await Promise.race([image.decode(),new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('Image loading timed out.')),15000))]);
+  await Promise.race([image.decode(),new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('wallpaper-timeout')),90000))]);
   if(!image.naturalWidth||!image.naturalHeight)throw Error('Unreadable image');
   if(request!==wallpaperRequest||!files.includes(file)||!visible(file))return false;
+  if(source.startsWith('blob:')&&!cloud.guest){const response=await fetch(source);if(!response.ok)throw Error('Image unavailable');source=await uploadImportedBlob(await response.blob());if(request!==wallpaperRequest||!files.includes(file)||!visible(file))return false}
   prefs[key]=source;if(key==='lockWall')prefs.lockSameWallpaper=false;
   applyPrefs();save();for(const w of windows.values())if(w.app==='settings')render(w);
   toast(key==='wall'?'Desktop wallpaper updated':'Lock screen wallpaper updated');return true;
- }catch{toast('This image could not be opened. Your wallpaper has not changed.');return false}finally{clearTimeout(timer)}
+ }catch(error){if(request===wallpaperRequest)toast(error.message==='wallpaper-timeout'?'Loading this image took too long. Try again when the connection is faster. Your wallpaper has not changed.':'The browser could not decode or retrieve this image. It may be damaged, unsupported, or too large to decode. Your wallpaper has not changed.');return false}finally{clearTimeout(timer)}
 }
