@@ -1,4 +1,4 @@
-import {createGmailTrace,gmailDebugConfig,caughtCategory} from './src/gmail-trace.js';
+import {createGmailTrace,gmailDebugConfig,caughtCategory,caughtDetail} from './src/gmail-trace.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {installYouTubeCompatibility} from './src/compatibility.js';
@@ -92,4 +92,12 @@ test('caught exceptions retain only fixed categories; no messages or stacks are 
  const error=new TypeError('Cannot read properties of undefined (secret mail)');error.stack='secret stack';
  win.$scramerr(error);assert.match(trace.report(),/caught TypeError \/ missing object: 1/);assert.doesNotMatch(trace.report(),/secret/);
  assert.equal(caughtCategory(new Error('private email content')),'unclassified');
+});
+
+test('error sites retain technical positions and identifiers but strip URLs and arbitrary messages',()=>{
+ const error=new ReferenceError('bootReady is not defined');error.stack='ReferenceError: secret\n at fn (https://mail.google.com/private?token=secret:135:42)';
+ const detail=caughtDetail(error);assert.match(detail,/variable=bootReady/);assert.match(detail,/script:135:42/);assert.doesNotMatch(detail,/secret|https:|private|token/);
+ const property=new TypeError("Cannot read properties of undefined (reading 'postMessage')");assert.match(caughtDetail(property),/property=postMessage/);
+ const arbitrary=new TypeError('private mail content');arbitrary.stack='secret';assert.doesNotMatch(caughtDetail(arbitrary),/private|secret/);
+ assert.equal(caughtDetail(new SyntaxError('private')),null);
 });

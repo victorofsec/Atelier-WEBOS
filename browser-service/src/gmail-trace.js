@@ -10,8 +10,26 @@ export function caughtCategory(error){
  if(/quota/i.test(text))return 'quota';
  return 'unclassified';
 }
+// Extract only syntactic identifiers and source positions, never arbitrary messages.
+export function caughtDetail(error){
+ if(!['TypeError','ReferenceError'].includes(error?.name))return null;
+ const message=typeof error.message==='string'?error.message:'';
+ let identifier='';
+ const missing=/^([A-Za-z_$][\w$]{0,63}) is not defined$/.exec(message);
+ const property=/^Cannot (?:read|set) properties of (?:undefined|null) \(.*?'([A-Za-z_$][\w$]{0,63})'\)$/.exec(message);
+ if(missing)identifier=' variable='+missing[1];
+ else if(property)identifier=' property='+property[1];
+ const frames=[];
+ for(const line of String(error.stack||'').split('\n').slice(1,9)){
+  const position=/:(\d{1,8}):(\d{1,8})\)?$/.exec(line);
+  if(!position)continue;
+  const source=/gmail\.mainalt|mail-static/.test(line)?'gmail-script':/scramjet|controller\.(?:api|inject)/.test(line)?'engine':/gstatic/.test(line)?'google-static':'script';
+  frames.push(source+':'+position[1]+':'+position[2]);
+ }
+ return error.name+' / '+caughtCategory(error)+identifier+' @ '+(frames.join(' > ')||'no source position');
+}
 export function createGmailTrace(){
- const counts=new Map();let pending=0;
+ const counts=new Map(),details=new Map();let pending=0;
  const add=key=>counts.set(key,(counts.get(key)||0)+1);
  const safeName=error=>['TypeError','SyntaxError','ReferenceError','SecurityError','InvalidStateError','QuotaExceededError','VersionError','AbortError'].includes(error?.name)?error.name:'Other';
  return {
@@ -21,7 +39,11 @@ export function createGmailTrace(){
    add('Gmail frames initialized');
    // Replace the engine's default console dump before page scripts execute.
    // Preserve thrown/caught behavior: only aggregate a safe category.
-   win.$scramerr=error=>add('caught '+safeName(error)+' / '+caughtCategory(error));
+   win.$scramerr=error=>{
+    add('caught '+safeName(error)+' / '+caughtCategory(error));
+    const detail=caughtDetail(error);
+    if(detail&&(details.has(detail)||details.size<20))details.set(detail,(details.get(detail)||0)+1);
+   };
    if(win.XMLHttpRequest?.prototype.open)client.Proxy('XMLHttpRequest.prototype.open',{
     apply(ctx){if(ctx.args[2]===false)add('synchronous XHR requested')}
    });
@@ -47,6 +69,6 @@ export function createGmailTrace(){
     }});
    }
   },
-  report(){return 'Gmail execution trace: gmail-caught-errors-5\nDatabase opens pending: '+pending+'\n'+([...counts].map(([key,n])=>key+': '+n).join('\n')||'No Gmail execution events observed in this tab.')}
+  report(){return 'Gmail execution trace: gmail-error-sites-6\nDatabase opens pending: '+pending+'\n'+([...counts].map(([key,n])=>key+': '+n).join('\n')||'No Gmail execution events observed in this tab.')+'\nTechnical error sites (20 unique maximum):\n'+([...details].map(([key,n])=>n+'x '+key).join('\n')||'none')}
  };
 }
