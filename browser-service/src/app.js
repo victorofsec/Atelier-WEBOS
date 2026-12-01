@@ -1,3 +1,4 @@
+import {isExistingPageTarget} from './frame-targets.js';
 import {installYouTubeCompatibility} from './compatibility.js';
 import {observeTransport} from './diagnostics.js';
 import Libcurl from '@mercuryworkshop/libcurl-transport';
@@ -30,9 +31,12 @@ class InternalTabs extends ManagedPlugin{
     if(!next)next=newTab('',target==='_blank'?'':target);if(!next)return null;if(url)navigate(next,url);activate(next);
     return popupHandle(next,{navigate,activate,close:closeTab,base:client.url.href});
    };
-   client.Proxy('window.open',{apply:ctx=>ctx.return(open(ctx.args[0],ctx.args[1]))});
-   const link=event=>{const a=event.target.closest?.('a[href]');if(!a||event.defaultPrevented)return;const target=a.getAttribute('target');if(event.type==='auxclick'&&event.button!==1)return;if(event.type==='click'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&(!target||target==='_self'))return;event.preventDefault();open(a.getAttribute('href'),target&&target!=='_self'?target:'_blank')};
-   win.document.addEventListener('click',link);win.document.addEventListener('auxclick',link);win.document.addEventListener('submit',event=>{if(event.target.target)event.target.target='_self'},true);win.addEventListener('keydown',shortcuts,true);
+   client.Proxy('window.open',{apply:ctx=>{
+    if(isExistingPageTarget(ctx.args[1],tab.element.contentWindow))return ctx.return(ctx.call());
+    return ctx.return(open(ctx.args[0],ctx.args[1]));
+   }});
+   const link=event=>{const a=event.target.closest?.('a[href]');if(!a||event.defaultPrevented)return;const target=a.getAttribute('target');if(event.type==='auxclick'&&event.button!==1)return;if(event.type==='click'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&(!target||isExistingPageTarget(target,tab.element.contentWindow)))return;event.preventDefault();open(a.getAttribute('href'),target&&target!=='_self'?target:'_blank')};
+   win.document.addEventListener('click',link);win.document.addEventListener('auxclick',link);win.document.addEventListener('submit',event=>{const submitter=event.submitter;const target=submitter?.getAttribute('formtarget')??event.target.target;if(target&&!isExistingPageTarget(target,tab.element.contentWindow)){if(submitter?.hasAttribute('formtarget'))submitter.setAttribute('formtarget','_self');else event.target.target='_self'}},true);win.addEventListener('keydown',shortcuts,true);
    win.document.addEventListener('contextmenu',event=>{
     const anchor=event.target.closest?.('a[href]');if(!anchor)return;event.preventDefault();
     win.document.querySelector('[data-atelier-link-menu]')?.remove();

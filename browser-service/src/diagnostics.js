@@ -28,7 +28,7 @@ export function observeTransport(transport, now=()=>Date.now()){
   catch(error){group.failed++;throw error}
   finally{group.pending.delete(item)}
  };
- const report=()=>['Browser compatibility: stream-diagnostics-2', 'Requests pending until response headers (not body completion):',
+ const report=()=>['Browser compatibility: frame-targets-3', 'Requests pending until response headers (not body completion):',
   ...[...groups].map(([host,g])=>`${host}: pending=${g.pending.size}, oldest=${g.pending.size?Math.round((now()-Math.min(...[...g.pending].map(p=>p.since)))/1000):0}s; HTTP ${[...g.statuses].map(([code,n])=>`${code}:${n}`).join(', ')||'none'}; network failures=${g.failed}; bodies active=${g.streams.size}, idle=${g.streams.size?Math.round((now()-Math.min(...[...g.streams].map(s=>s.last)))/1000):0}s, complete=${g.completed}, failed=${g.broken}, cancelled=${g.cancelled}; JS errors=${[...g.runtime].map(([name,n])=>`${name}:${n}`).join(', ')||'none'}`)
  ].join('\n');
  report.runtime=(remote,name)=>{const group=groupFor(remote);const safe=['TypeError','SyntaxError','ReferenceError','RangeError','SecurityError','AbortError'].includes(name)?name:'Other';group.runtime.set(safe,(group.runtime.get(safe)||0)+1)};

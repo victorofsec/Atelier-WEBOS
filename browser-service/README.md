@@ -64,3 +64,7 @@ The Diagnostics button displays local, in-memory request counts grouped by a fix
 Diagnostics offers an optional Epoxy connection over the same Wisp relay. Switching retains controller cookies and tabs, reloads only the current tab and can be reverted to libcurl. This is a compatibility experiment, not a bypass for upstream 403 responses: the relay's outbound IP does not change. At most one initialized instance of each transport is retained per browser session.
 
 Stream diagnostics now count active, completed, failed and cancelled response bodies, without reading or retaining their contents. The wrapper honors backpressure. Runtime errors are counted using a fixed set of exception types; messages and stack traces are not retained. Active streams can legitimately be long-lived, so their presence alone does not establish a fault.
+
+### Page-owned frame targets
+
+The tab integration delegates `window.open` targeting an existing frame (including `_self`, `_parent` and `_top`) to Scramjet's own implementation, preserving the returned window handle. Links and forms targeting existing frames are not redirected to Atelier tabs. New popup windows still stay inside Atelier, and the outer iframe retains its popup restriction. This fixes target handling in the integration; Gmail startup still requires validation with an authenticated session.
