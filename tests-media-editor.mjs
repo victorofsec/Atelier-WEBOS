@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {JSDOM} from 'jsdom';
+import {createCanvas} from '@napi-rs/canvas';
+const source=fs.readFileSync('desktop/media-editor.js','utf8');
+const dom=new JSDOM('<div id="body"></div>',{pretendToBeVisual:true});
+const document=dom.window.document;
+dom.window.HTMLCanvasElement.prototype.getContext=function(){return {scale(){},translate(){},rotate(){},drawImage(){},filter:''}};
+dom.window.HTMLCanvasElement.prototype.toBlob=function(cb){cb(new Blob(['encoded pixels'],{type:'image/png'}))};
+let counter=0,saves=0,uploaded=0;
+const files=[{id:'photo',name:'Portrait.jpg',type:'image',content:'data:original',parent:'pictures'}],w={id:'w',state:{photo:'photo'},body:document.querySelector('#body')};
+const q=(win,s)=>win.body.querySelector(s),qa=(win,s)=>[...win.body.querySelectorAll(s)];
+const context=vm.createContext({document,window:dom.window,Blob,URL,structuredClone,devicePixelRatio:1,files,windows:new Map([['w',w]]),security:{locked:false},cloud:{guest:false,user:{id:'a'}},q,qa,$:(s,el)=>el.querySelector(s),button:(label,action,cl='')=>'<button class="'+cl+'" data-action="'+action+'">'+label+'</button>',bind:(win,action,fn)=>q(win,'[data-action='+action+']').onclick=fn,esc:x=>x,visible:()=>true,fileKind:f=>f.type,glyph:()=>'',renderers:{photos:win=>{win.body.innerHTML='<button data-action=edit>Edit</button>'}},stopSlideshow(){},uid:()=>String(++counter),save:async()=>{saves++},refreshFiles(){},toast(){},uploadImportedBlob:async()=>{uploaded++;return '/api/blob/saved'},setTimeout,clearTimeout,requestAnimationFrame:fn=>setTimeout(fn,0),cancelAnimationFrame:clearTimeout,Image:class {naturalWidth=1200;naturalHeight=800;set src(value){queueMicrotask(()=>this.onload?.())}},w});
+vm.runInContext(source,context);context.render=win=>context.renderers.photos(win);
+const run=s=>vm.runInContext(s,context),settle=()=>new Promise(r=>setTimeout(r,15));
+// Render actual pixels for crop and rotation, independently of DOM canvas mocks.
+const original=createCanvas(100,50),ctx=original.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,50,50);ctx.fillStyle='blue';ctx.fillRect(50,0,50,50);original.naturalWidth=100;original.naturalHeight=50;
+const out=createCanvas(1,1);const draft=run('photoDraft({})');draft.crop={x:.5,y:0,w:.5,h:1};context.paintPhoto(out,original,draft,Infinity,true);assert.equal(out.width,50);assert.equal(out.height,50);assert.deepEqual([...out.getContext('2d').getImageData(25,25,1,1).data],[0,0,255,255]);draft.rotation=90;draft.crop={x:0,y:0,w:1,h:1};context.paintPhoto(out,original,draft,Infinity,true);assert.equal(out.width,50);assert.equal(out.height,100);
+console.log('PASS saved crop pixels and rotated dimensions');
+w.state.photoEditor={file:'photo',draft:run('photoDraft(files[0])'),undo:[],redo:[],ratio:0};context.render(w);await settle();q(w,'[data-action=photo-rotate]').click();await settle();assert.equal(w.state.photoEditor.draft.rotation,90);assert.equal(files[0].edits,undefined);q(w,'[data-action=photo-undo]').click();await settle();assert.equal(w.state.photoEditor.draft.rotation,0);q(w,'[data-action=photo-redo]').click();await settle();assert.equal(w.state.photoEditor.draft.rotation,90);q(w,'[data-action=photo-cancel]').click();assert.equal(w.state.photoEditor,undefined);assert.equal(files.length,1);assert.equal(saves,0);
+console.log('PASS draft changes, undo/redo and Cancel leave original untouched');
+w.state.photoEditor={file:'photo',draft:run('photoDraft(files[0])'),undo:[],redo:[],ratio:0};context.render(w);await settle();await q(w,'[data-action=photo-save]').onclick();assert.equal(uploaded,1);assert.equal(files.length,2);assert.equal(files[0].content,'data:original');assert.equal(files[1].content,'/api/blob/saved');assert.equal(files[1].parent,'pictures');assert.equal(files[1].name,'Portrait-edited.png');assert.equal(files[1].mime,'image/png');assert.equal(saves,1);
+console.log('PASS Save uploads edited PNG to Atelier and retains original');
+w.state.photo='photo';w.state.photoEditor={file:'photo',draft:run('photoDraft(files[0])'),undo:[],redo:[],ratio:0};context.uploadImportedBlob=async()=>{throw Error('Storage unavailable')};context.render(w);await settle();await q(w,'[data-action=photo-save]').onclick();assert.equal(files.length,2);assert.ok(w.state.photoEditor);assert.equal(w.state.photoEditor.saving,false);assert.equal(q(w,'.editor-save-state').textContent,'Storage unavailable');q(w,'[data-action=photo-cancel]').click();
+console.log('PASS failed photo save keeps the draft and creates no phantom file');
+
+w.body.innerHTML='<div class="toolbar"><span class="page-label"></span><button data-action="previous"></button><button data-action="next"></button><button data-action="export"></button></div><div class="document-stage"></div>';w.documentToken='test';let destroyed=false;const rendered=[];const doc={numPages:100,async getPage(n){return {getViewport:({scale})=>({width:600*scale,height:800*scale}),render(args){rendered.push({page:n,...args.viewport});return {cancel(){},promise:Promise.resolve()}}}},destroy(){destroyed=true}};
+await context.installPDFViewer(doc,w,'test');const page=q(w,'.pdf-page-input');page.value='73';page.onchange();await settle();assert.equal(w.state.pdfPage,73);const zoom=q(w,'.pdf-zoom-controls select');zoom.value='2';zoom.onchange();await settle();assert.equal(q(w,'canvas').style.width,'1200px');page.value='999';page.onchange();await settle();assert.equal(w.state.pdfPage,100);assert.equal(q(w,'[data-action=next]').disabled,true);w.cleanup();assert.equal(destroyed,true);
+console.log('PASS PDF direct page navigation, bounds, 200% zoom and cleanup');
+dom.window.close();

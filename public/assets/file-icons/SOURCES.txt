@@ -1,0 +1,2 @@
+System document and folder artwork by Apple. Retrieved from the ryokun6/ryos archival icon catalog. Artwork retains its original ownership; not covered by the application code license.
+Catalog: https://github.com/ryokun6/ryos/blob/main/public/resources/macos-icon-catalogs/lion/catalog.md
