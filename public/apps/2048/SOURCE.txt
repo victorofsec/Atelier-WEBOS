@@ -1,0 +1,3 @@
+Source: https://github.com/gabrielecirulli/2048
+Revision: 478b6ec346e3787f589e4af751378d06ded4cbbc
+License: MIT (included).

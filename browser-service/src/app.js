@@ -116,3 +116,5 @@ $('#alternate-connection').onclick=async()=>{
  }catch{status('Alternate connection failed to start. Your current connection is unchanged.')}
  finally{button.disabled=false;button.textContent=transportName==='libcurl'?'Try alternate connection (reload tab)':'Restore standard connection (reload tab)'}
 };
+
+window.addEventListener('message',event=>{if(event.source!==parent||!['https://atelier.run.place','http://localhost:5173','http://127.0.0.1:5173'].includes(event.origin)||event.data?.atelierDesktop!==1||event.data.type!=='current-page')return;parent.postMessage({atelierBrowserService:1,type:'page-info',url:active?.url||''},event.origin)});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {workspaceSecurity} from './lib/workspace-lock.mjs';
+import {workspaceSecurity,lockedWallpaper} from './lib/workspace-lock.mjs';
 import {cloudState,cloudBlob} from './lib/cloud-state.mjs';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 class Bucket{objects=new Map();revision=0;async get(key){const o=this.objects.get(key);return o?{...o,json:async()=>JSON.parse(o.value),body:o.value}:null}async put(key,value,options={}){const old=this.objects.get(key);if(options.onlyIf?.get('If-Match')&&options.onlyIf.get('If-Match')!==old?.httpEtag)return null;if(options.onlyIf?.get('If-None-Match')==='*'&&old)return null;const o={value,httpEtag:'"'+(++this.revision)+'"',httpMetadata:options.httpMetadata};this.objects.set(key,o);return o}async delete(key){this.objects.delete(key)}}
@@ -9,12 +9,12 @@ const req=(path,body,headers={})=>new Request('https://atelier.test'+path,{metho
 const call=body=>workspaceSecurity(req('/api/security',body),bucket,user);
 assert.equal((await workspaceSecurity(req('/api/security'),bucket,null)).status,401);
 assert.equal((await workspaceSecurity(req('/api/security',{action:'set',pin:'123456'},{Origin:'https://evil.test'}),bucket,user)).status,403);
-await bucket.put('accounts/'+user+'/desktop.json',JSON.stringify({files:[{id:'secret',name:'Secret.txt',content:'private data'}],prefs:{pin:'legacy-code',name:'Private name'}}));
+await bucket.put('accounts/'+user+'/desktop.json',JSON.stringify({files:[{id:'secret',name:'Secret.txt',content:'private data'}],prefs:{pin:'legacy-code',name:'Private name',lockSameWallpaper:false,lockWall:'/api/blob/private-image',lockPreview:'data:image/jpeg;base64,YQ==',lockPreviewFor:'/api/blob/private-image'}}));
 assert.equal((await cloudState(req('/api/state'),bucket)).status,423);
-const lockedResponse=await (await cloudState(req('/api/state'),bucket)).json();assert.equal(lockedResponse.displayName,'Private name');assert.equal(lockedResponse.state,undefined);assert.equal(lockedResponse.files,undefined);assert.equal(lockedResponse.prefs,undefined);
+const lockedResponse=await (await cloudState(req('/api/state'),bucket)).json();assert.equal(lockedResponse.displayName,'Private name');assert.equal(lockedResponse.lockWallpaper,'data:image/jpeg;base64,YQ==');assert.equal(lockedResponse.state,undefined);assert.equal(lockedResponse.files,undefined);assert.equal(lockedResponse.prefs,undefined);
 const stored=JSON.parse(bucket.objects.get('accounts/'+user+'/desktop.json').value);assert.equal(stored.prefs.pin,undefined);
 assert.ok(!bucket.objects.get('accounts/'+user+'/security.json').value.includes('legacy-code'));
-let response=await call({action:'unlock',pin:'legacy-code'});assert.equal(response.status,200);const header=response.headers.get('set-cookie');assert.match(header,/HttpOnly/);assert.match(header,/Secure/);assert.match(header,/SameSite=Strict/);cookie=header.split(';')[0];
+let response=await call({action:'unlock',pin:'legacy-code'});assert.equal(response.status,200);const restored=await response.clone().json();assert.equal(restored.workspace.state.files[0].content,'private data');assert.equal(restored.workspace.security.locked,false);assert.equal(restored.workspace.state.prefs.pin,undefined);const header=response.headers.get('set-cookie');assert.match(header,/HttpOnly/);assert.match(header,/Secure/);assert.match(header,/SameSite=Strict/);cookie=header.split(';')[0];
 assert.equal((await cloudState(req('/api/state'),bucket)).status,200);
 const hash='a'.repeat(64);await bucket.put('accounts/'+user+'/files/'+hash,'private bytes');
 assert.equal((await cloudBlob(req('/api/blob/'+hash),bucket,hash)).headers.get('Cache-Control'),'private, no-store');
@@ -28,3 +28,13 @@ assert.equal((await call({action:'remove',currentPin:'a-new-code'})).status,200)
 assert.equal((await cloudState(req('/api/state',null,{'x-atelier-user-id':'someone-else'}),bucket)).status,200);
 assert.equal((await (await cloudState(req('/api/state',null,{'x-atelier-user-id':'someone-else'}),bucket)).json()).state,null);
 console.log('PASS security: legacy code migration, server gate, blob gate, revocation, HttpOnly cookie, rate limiting, code rotation, origin and account isolation');
+
+const wallBucket=new Bucket(),wallHash='b'.repeat(64),otherHash='c'.repeat(64);
+await wallBucket.put('accounts/'+user+'/desktop.json',JSON.stringify({prefs:{lockSameWallpaper:false,lockWall:'/api/blob/'+wallHash}}));
+await wallBucket.put('accounts/'+user+'/files/'+wallHash,'selected picture',{httpMetadata:{contentType:'image/jpeg'}});
+await wallBucket.put('accounts/'+user+'/files/'+otherHash,'private other picture');
+assert.equal((await lockedWallpaper(req('/api/lock-wallpaper'),wallBucket,null)).status,401);
+assert.equal((await lockedWallpaper(req('/api/lock-wallpaper'),wallBucket,'someone-else')).status,404);
+const wallpaper=await lockedWallpaper(req('/api/lock-wallpaper?hash='+otherHash),wallBucket,user);
+assert.equal(await wallpaper.text(),'selected picture');assert.equal(wallpaper.headers.get('Cache-Control'),'private, no-store');
+console.log('PASS lock wallpaper: authenticated owner, selected image only, ignores arbitrary file query');
