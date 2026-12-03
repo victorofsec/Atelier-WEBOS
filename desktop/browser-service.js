@@ -4,7 +4,7 @@ const legacyBrowserRenderer=renderers.browser,legacyBrowserNavigate=navigate;
 function renderTabbedBrowser(w){
  const s=w.state,address=s.history?.[s.index??0]||'';
  if(address.startsWith('atelier://file/')){w.cleanup?.();s.tabbedBrowser=false;return legacyBrowserRenderer(w)}
- const hash=/^https?:\/\//i.test(address)?'#'+new URLSearchParams({url:address}):'';
+ const hash=/^https?:\/\//i.test(address)?'#'+new URLSearchParams({url:address,...(s.standaloneApp?{mode:'app'}:{})}):'';
  if(s.tabbedBrowser&&s.tabbedFrame?.isConnected){if(address!==s.tabbedAddress){s.tabbedAddress=address;s.tabbedFrame.src=TABBED_BROWSER_ORIGIN+'/'+hash}return}
  w.cleanup?.();s.tabbedBrowser=true;s.tabbedAddress=address;
  w.body.innerHTML='<div class="tabbed-browser" style="position:relative;width:100%;height:100%;overflow:hidden"><div class="browser-startup" role="status" style="position:absolute;inset:0;z-index:2;display:grid;align-content:center;justify-items:center;gap:16px;background:var(--bg,#25262b);padding:24px;text-align:center"><h3>Starting browser…</h3><p>Connecting to the browser service. Its first start can take about a minute.</p><button class="button" data-browser-retry>Retry</button></div></div>';

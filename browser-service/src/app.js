@@ -1,3 +1,4 @@
+const standaloneApp=new URLSearchParams(location.hash.slice(1)).get('mode')==='app';document.documentElement.classList.toggle('standalone-app',standaloneApp);
 import {installBrowserCursor} from './cursors.js';
 import {saveDownload,savePageResource,attachmentName} from './downloads.js';
 import {createGmailTrace,gmailDebugConfig} from './gmail-trace.js';
